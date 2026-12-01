@@ -1,6 +1,6 @@
 import websockets, websockets.exceptions, asyncio, json, os
-
-from dotenv import load_dotenv, find_dotenv, dotenv_values
+from confluent_kafka import Producer
+from dotenv import load_dotenv
 
 
 #Read .env file
@@ -19,6 +19,9 @@ SUBSCRIPTION = {
     "trades":["ANT"],
     "quotes":["ANT"]
 }
+
+#Will send data from one container(producer) to the other container(kafka) 
+producer = Producer({"bootstrap.servers": os.getenv("KAFKA_BOOTSTRAP")})
 
 async def main():
     try:
