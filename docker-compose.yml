@@ -22,5 +22,14 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
 
+  ant-producer:
+    build: .
+    container_name: ant_producer
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - kafka-broker
+
 volumes:
   kafka-data:
