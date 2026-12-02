@@ -20,8 +20,8 @@ SUBSCRIPTION = {
     "quotes":["ANT"]
 }
 
-#Will send data from one container(producer) to the other container(kafka) 
-producer = Producer({"bootstrap.servers": os.getenv("KAFKA_BOOTSTRAP")})
+##Either from docker container or local host 
+producer = Producer({"bootstrap.servers": os.getenv("KAFKA_BOOTSTRAP", "localhost:9094")})
 
 async def main():
     try:
@@ -33,6 +33,7 @@ async def main():
             while True:
                 msg = await ws.recv()
                 raw_data = json.loads(msg)
+                producer.produce()
                 
 
     except websockets.exceptions.ConnectionClosedError as e:
