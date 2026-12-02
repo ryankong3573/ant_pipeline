@@ -24,22 +24,25 @@ SUBSCRIPTION = {
 producer = Producer({"bootstrap.servers": os.getenv("KAFKA_BOOTSTRAP", "localhost:9094")})
 
 async def main():
-    try:
-        async with websockets.connect(URL) as ws:
-            await ws.send(json.dumps(AUTHENTICATION))
-            await ws.send(json.dumps(SUBSCRIPTION))
-            print("Connected!")
+    while True:
+        try:
+            async with websockets.connect(URL) as ws:
+                await ws.send(json.dumps(AUTHENTICATION))
+                await ws.send(json.dumps(SUBSCRIPTION))
+                print("Connected!")
 
-            while True:
-                msg = await ws.recv()
-                raw_data = json.loads(msg)
-                producer.produce()
-                
+                while True:
+                    msg = await ws.recv()
+                    producer.produce(topic="raw_ant_data", value=msg)
+                    producer.poll(0) #clear processed data out of queue once received by kafka
+                    
 
-    except websockets.exceptions.ConnectionClosedError as e:
-        print(e)
-        await asyncio.sleep(10)
-        
+        except websockets.exceptions.ConnectionClosedError as e:
+            print(e)
+            await asyncio.sleep(10)
+
+        finally:
+            producer.flush() #wait till all queued messages are delivered
 
 
 if __name__ == "__main__":
