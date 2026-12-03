@@ -23,7 +23,7 @@ services:
       - kafka-data:/var/lib/kafka/data
 
   ant-producer:
-    build: .
+    build: ./producer
     container_name: ant_producer
     restart: unless-stopped
     env_file:
@@ -31,5 +31,17 @@ services:
     depends_on:
       - kafka-broker
 
+  spark: 
+    build: ./spark
+    container_name: spark_job
+    restart: unless-stopped
+    depends_on:
+      - kafka-broker
+    volumes:
+      - spark-checkpoints:/opt/spark/checkpoints
+  
+
+
 volumes:
   kafka-data:
+  spark-checkpoints:
