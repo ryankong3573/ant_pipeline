@@ -19,7 +19,7 @@ df = (spark.readStream
 query = (
     df.writeStream
     .format("console")
-    .option("checkpointLocation", "/tmp/checkpoints/raw_ant_data")
+    .option("checkpointLocation", "/opt/spark/checkpoints/raw_ant_data")
     .start()
 )
 
