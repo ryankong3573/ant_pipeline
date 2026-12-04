@@ -19,13 +19,7 @@ df = (spark.readStream
       .load()
     )
 
-query = (
-    df.writeStream
-    .format("console")
-    .option("checkpointLocation", "/opt/spark/checkpoints/raw_ant_data")
-    .start()
-)
-
+#Renaming for trades
 schema_trade = ArrayType(
     StructType([
         StructField("T",StringType()),
@@ -40,11 +34,11 @@ schema_trade = ArrayType(
     ])
 )
 
-parsed = df.select(
-    explode(from_json(col("value").cast("string"), schema_trade)).alias("trade_data")
+trade_parsed = df.select(
+    explode(from_json(col("value").cast("string"), schema_trade)).alias("raw_trade_data")
 )
 
-raw_trade_data = parsed.filter(col("trade_data.T") == 't').select("trade_data.*")
+raw_trade_data = trade_parsed.filter(col("raw_trade_data.T") == 't').select("raw_trade_data.*")
 
 raw_trade_data = raw_trade_data.withColumnsRenamed({
     "S": "symbol",
@@ -68,4 +62,50 @@ query = (
     .start()
 )
 
-query.awaitTermination()
+
+schema_quote = ArrayType(StructType([
+    StructField("T", StringType()),
+    StructField("S", StringType()),
+    StructField("bx", StringType()),
+    StructField("bp", DoubleType()),
+    StructField("bs", IntegerType()),
+    StructField("ax", StringType()),
+    StructField("ap", DoubleType()),
+    StructField("as", IntegerType()),
+    StructField("c", ArrayType(StringType())),
+    StructField("z", StringType()),
+    StructField("t", StringType()),
+]))
+
+quote_parsed = df.select(
+    explode(from_json(col("value").cast("string"), schema_quote)).alias("raw_quote_data")
+)
+
+raw_quote_data = quote_parsed.filter(col("raw_quote_data.T") == 'q').select("raw_quote_data.*")
+
+raw_quote_data = raw_quote_data.withColumnsRenamed({
+    "S": "symbol",
+    "ax": "ask_exchange",
+    "ap": "ask_price",
+    "as": "ask_size",
+    "bx": "bid_exchange",
+    "bp": "bid_price",
+    "bs": "bid_size",
+    "c": "conditions",
+    "t": "timestamp",
+    "z": "tape",
+})
+
+query = (
+    raw_quote_data
+    .select(to_json(struct("*")).alias("value"))
+    .writeStream
+    .format("kafka")
+    .option("kafka.bootstrap.servers", "kafka-broker:29092")
+    .option("topic", "raw_quotes")
+    .option("checkpointLocation", "/opt/spark/checkpoints/raw_quotes")
+    .start()
+)
+
+
+spark.streams.awaitAnyTermination()
