@@ -1,0 +1,23 @@
+{
+  "name": "raw_trades",
+  "config": {
+    "connector.class": "com.snowflake.kafka.connector.SnowflakeStreamingSinkConnector",
+    "tasks.max": "1",
+    "topics": "raw_trades",
+    "snowflake.topic2table.map": "raw_trades:TRADING_DATA",
+
+    "snowflake.url.name": "${env:SNOWFLAKE_URL}",
+    "snowflake.user.name": "KAFKA_USER_ANT",
+    "snowflake.private.key": "${env:SNOWFLAKE_PRIVATE_KEY}",
+    "snowflake.role.name": "KAFKA_CONNECTOR",
+    "snowflake.database.name": "ANTHROPIC_DATA",
+    "snowflake.schema.name": "RAW_DATA",
+
+
+    "snowflake.streaming.validate.compatibility.with.classic": "false",
+    "snowflake.enable.schematization": "true",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
