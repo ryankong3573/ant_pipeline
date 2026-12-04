@@ -1,5 +1,6 @@
 from pyspark.sql import SparkSession
-import pyspark
+from pyspark.sql.types import ArrayType, StructType, StructField, StringType, IntegerType, TimestampType, LongType, DoubleType
+from pyspark.sql.functions import from_json, col, explode
 
 spark = (
     SparkSession.builder
@@ -22,5 +23,26 @@ query = (
     .option("checkpointLocation", "/opt/spark/checkpoints/raw_ant_data")
     .start()
 )
+
+schema_trade = ArrayType(
+    StructType([
+        StructField("T",StringType()),
+        StructField("S",StringType()),
+        StructField("i",LongType()),
+        StructField("x",StringType()),
+        StructField("p",DoubleType()),
+        StructField("s",IntegerType()),
+        StructField("c",ArrayType(StringType())),
+        StructField("z",StringType()),
+        StructField("t",StringType())
+    ])
+)
+
+parsed = df.select(
+    explode(from_json(col("value").cast("string"), schema_trade)).alias("trade_data")
+)
+
+trades = parsed.filter(col("data.T") == 't').select("data.*")
+
 
 query.awaitTermination()
