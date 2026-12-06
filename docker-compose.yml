@@ -39,6 +39,8 @@ services:
       - kafka-broker
     volumes:
       - spark-checkpoints:/opt/spark/checkpoints
+      - ivy-cache:/root/.ivy2.5.2
+      - ./spark/spark_job.py:/app/spark_job.py
 
   kafka-connect:
       image: confluentinc/cp-kafka-connect:7.9.0
@@ -78,3 +80,4 @@ services:
 volumes:
   kafka-data:
   spark-checkpoints:
+  ivy-cache:
