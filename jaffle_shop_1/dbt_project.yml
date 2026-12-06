@@ -9,11 +9,6 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
-seeds:
-  # Builds seeds into '<your_schema_name>_raw'
-  jaffle_shop_1:
-    +schema: raw
-
 models:
   jaffle_shop_1:
     +static_analysis: strict
