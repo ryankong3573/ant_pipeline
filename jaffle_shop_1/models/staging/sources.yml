@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: raw
+    database: ANTHROPIC_DATA
+    schema: RAW_DATA
+    tables:
+      - name: TRADING_DATA
+      - name: QUOTES_DATA
