@@ -51,6 +51,13 @@ raw_trade_data = raw_trade_data.withColumnsRenamed({
     "t": "timestamp",
 })
 
+raw_trade_data = raw_trade_data.filter(
+    (col("symbol") == "ANT")
+    & (col("price") > 0)
+    & (col("size") > 0)
+    & col("timestamp").isNotNull()
+)
+
 query = (
     raw_trade_data
     .select(to_json(struct("*")).alias("value"))
@@ -95,6 +102,15 @@ raw_quote_data = raw_quote_data.withColumnsRenamed({
     "t": "timestamp",
     "z": "tape",
 })
+
+raw_quote_data = raw_quote_data.filter(
+    (col("symbol") == "ANT")
+    & (col("bid_price") > 0)
+    & (col("ask_price") > 0)
+    & (col("bid_price") <= col("ask_price"))
+    & (col("bid_size") > 0)
+    & (col("ask_size") > 0)
+)
 
 query = (
     raw_quote_data
