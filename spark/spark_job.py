@@ -64,8 +64,8 @@ query = (
     .writeStream
     .format("kafka")
     .option("kafka.bootstrap.servers", "kafka-broker:29092")
-    .option("topic", "trades")
-    .option("checkpointLocation", "/opt/spark/checkpoints/trades")
+    .option("topic", "trade")
+    .option("checkpointLocation", "/opt/spark/checkpoints/trade_v1")
     .start()
 )
 
@@ -118,8 +118,8 @@ query = (
     .writeStream
     .format("kafka")
     .option("kafka.bootstrap.servers", "kafka-broker:29092")
-    .option("topic", "quotes")
-    .option("checkpointLocation", "/opt/spark/checkpoints/quotes")
+    .option("topic", "quote")
+    .option("checkpointLocation", "/opt/spark/checkpoints/quote_v1")
     .start()
 )
 

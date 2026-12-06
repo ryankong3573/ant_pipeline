@@ -1,8 +1,8 @@
 {
   "connector.class": "com.snowflake.kafka.connector.SnowflakeStreamingSinkConnector",
   "tasks.max": "1",
-  "topics": "trades,quotes",
-  "snowflake.topic2table.map": "trades:TRADING_DATA,quotes:QUOTES_DATA",
+  "topics": "trade,quote",
+  "snowflake.topic2table.map": "trade:TRADING_DATA,quote:QUOTES_DATA",
 
   "snowflake.url.name": "${env:SNOWFLAKE_URL}",
   "snowflake.user.name": "KAFKA_USER_ANT",
