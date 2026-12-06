@@ -1,0 +1,11 @@
+SELECT 
+T,
+TRADE_ID,
+symbol,
+EXCHANGE,
+"PRICE",
+"SIZE",
+"TAPE",
+CONDITIONS,
+"TIMESTAMP"
+FROM {{source("raw", "TRADING_DATA")}}
