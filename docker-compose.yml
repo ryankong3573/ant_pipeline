@@ -81,6 +81,7 @@ services:
     restart: unless-stopped
     ports:
       - "6379:6379"
+      
   dashboard:
     build: ./dashboard
     container_name: dashboard
