@@ -23,6 +23,9 @@ def live_chart():
     df["minute"] = pd.to_datetime(df["minute"])
     df = df.sort_values("minute").tail(60)
 
+    today = pd.Timestamp.now(tz="UTC").normalize().tz_localize(None)
+    df = df[df["minute"] >= today]
+
     fig = go.Figure(go.Candlestick(
         x = df["minute"],
         open=df["open"], 
