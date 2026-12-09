@@ -1,7 +1,10 @@
 from pyspark.sql import SparkSession
 from pyspark.sql.types import ArrayType, StructType, StructField, StringType, IntegerType, TimestampType, LongType, DoubleType
-from pyspark.sql.functions import from_json, col, explode
-from pyspark.sql.functions import to_json, struct
+from pyspark.sql.functions import from_json, col, explode, regexp_replace, to_json, struct, window, min_by, max_by
+from pyspark.sql import functions as F
+import json
+import redis
+
 
 spark = (
     SparkSession.builder
@@ -120,6 +123,51 @@ query = (
     .option("kafka.bootstrap.servers", "kafka-broker:29092")
     .option("topic", "quote")
     .option("checkpointLocation", "/opt/spark/checkpoints/quote_v1")
+    .start()
+)
+
+
+candle_input = raw_trade_data.withColumn(
+    "event_time",
+    regexp_replace(col('timestamp'), r"(\.\d{6})\d+", "$1").cast("timestamp")
+)
+
+live_candles = (
+    candle_input
+    .withWatermark("event_time","10 seconds")
+    .groupBy(window("event_time", "1 minute"), "symbol")
+    .agg(
+        min_by("price","event_time").alias("open"),
+        F.max("price").alias("high"),
+        F.min("price").alias("low"),
+        max_by("price","event_time").alias("close"),
+        F.sum("size").alias("volume"),
+    )
+    .select("symbol", F.col("window.start").alias("minute"),
+            "open", "high", "low", "close", "volume")
+)
+
+def write_to_redis(batch_df, batch_id):
+    r = redis.Redis(host="redis", port=6379)
+    for row in batch_df.collect():
+        key = f"candles:{row["symbol"]}"
+        field = row["minute"].isoformat()
+        value = json.dumps({
+            "minute":field,
+            "open":row["open"],
+            "close":row["close"],
+            "high":row["high"],
+            "low":row["low"],
+            "volume":row["volume"]
+        })
+        r.hset(key, field, value)
+
+
+query = (
+    live_candles.writeStream 
+    .outputMode("update") 
+    .foreachBatch(write_to_redis)
+    .option("checkpointLocation", "/opt/spark/checkpoints/live_candles_redis")
     .start()
 )
 
