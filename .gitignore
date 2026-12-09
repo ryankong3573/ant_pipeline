@@ -1,2 +1,5 @@
 *.env
 *.p8
+
+__pycache__/
+*.pyc
