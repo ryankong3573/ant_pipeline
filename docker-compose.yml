@@ -92,6 +92,7 @@ services:
       REDIS_HOST: redis
     ports:
       - "8501:8501"
+      
   airflow:
     build: ./airflow
     container_name: airflow
