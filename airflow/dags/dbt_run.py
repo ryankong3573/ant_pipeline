@@ -27,6 +27,11 @@ with DAG(
         python_callable=market_open_today,
     )
 
+    dbt_deps = BashOperator(
+        task_id ="dbt_deps",
+        bash_command=f"cd {DBT_DIR} && ([ -d dbt_packages ] || /opt/airflow/dbt_venv/bin/dbt deps)",
+
+    )
     dbt_run = BashOperator(
         task_id="dbt_run",
         bash_command=f"cd {DBT_DIR} && /opt/airflow/dbt_venv/bin/dbt run",
@@ -37,4 +42,4 @@ with DAG(
         bash_command=f"cd {DBT_DIR} && /opt/airflow/dbt_venv/bin/dbt test",
     )
 
-    check_market_open >> dbt_run >> dbt_test
+    check_market_open >> dbt_deps >>  dbt_run >> dbt_test
