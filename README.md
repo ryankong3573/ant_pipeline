@@ -8,16 +8,22 @@ A real-time market data pipeline for the `ANT` ticker. It streams live trades an
 Alpaca WebSocket (IEX)
         │
         ▼
-  producer  ──►  Kafka topic: raw_ant_data
+    producer ──▶ Kafka topic: raw_ant_data
                         │
                         ▼
-                 Spark Structured Streaming
-                  ├─► Kafka topic: trade   (cleaned trades)
-                  ├─► Kafka topic: quote   (cleaned quotes)
-                  └─► Redis (1-min candles) ──► Streamlit dashboard
-                        │
-                        ▼
-                 Kafka Connect ──► Snowflake ──► dbt models (scheduled by Airflow)
+              Spark Structured Streaming
+                ├──▶ Kafka topic: trade  (cleaned trades) ──┐
+                ├──▶ Kafka topic: quote  (cleaned quotes) ──┤
+                │                                           ▼
+                │                                     Kafka Connect
+                │                                           │
+                │                                           ▼
+                │                                       Snowflake
+                │                                           │
+                │                                           ▼
+                │                          dbt models (scheduled by Airflow)
+                │
+                └──▶ Redis (1-min candles) ──▶ Streamlit dashboard
 ```
 
 ## Components
@@ -26,7 +32,7 @@ Alpaca WebSocket (IEX)
 |---|---|
 | `producer/` | Connects to the Alpaca WebSocket, subscribes to `ANT` trades and quotes, and publishes raw messages to Kafka. |
 | `spark/` | Parses and validates trades and quotes, writes them back to Kafka, and builds live 1-minute OHLCV candles in Redis. |
-| `dashboard/` | Streamlit app that reads candles from Redis and draws a live candlestick chart (refreshes every second). |
+| `dashboard/` | Streamlit app that reads candles from Redis and draws a live candlestick chart of today's trading (refreshes every second). |
 | `raw_connector.json`, `transformed_trades_connector.json` | Snowflake sink connector configs for Kafka Connect. |
 | `jaffle_shop_1/` | dbt project that builds on the Snowflake data (see below). |
 | `airflow/` | Airflow image with dbt installed, plus the `dbt_ant_candles` DAG. |
