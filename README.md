@@ -58,63 +58,58 @@ check_market_open ──► dbt_run ──► dbt_test
 
 ## Setup
 
-### 1. Prerequisites
+### Prerequisites
 
-- Docker and Docker Compose
-- An Alpaca account (API key and secret)
-- A Snowflake account with key-pair users for the Kafka connector and dbt (only needed for the Snowflake part)
+- Docker (on Windows: Docker Desktop with WSL integration turned on)
+- An [Alpaca](https://alpaca.markets) account for API keys (paper account is fine)
+- A [Snowflake](https://signup.snowflake.com) account (a free trial works)
 
-### 2. Create a `.env` file
-
-In the repo root:
-
-```env
-ALPACA_KEY_ID=your_key_id
-ALPACA_SECRET_KEY=your_secret_key
-KAFKA_BOOTSTRAP=kafka-broker:29092
-
-SNOWFLAKE_URL=your_account.snowflakecomputing.com
-SNOWFLAKE_PRIVATE_KEY=your_private_key
-```
-
-`.env` and `*.p8` files are git-ignored. Never commit keys.
-
-### 3. Start the stack
+### Quick start
 
 ```bash
-docker compose up -d --build
+./scripts/setup.sh
 ```
 
-### 4. Register the Snowflake connectors
+The script is safe to re-run. It:
 
-Kafka Connect's REST API is exposed on port `8084`:
+1. Asks for your Alpaca keys and Snowflake URL and saves them to `.env`
+2. Creates two key pairs: `rsa_key.p8` (Kafka connector) and `~/.dbt/dbt_key.p8` (dbt)
+3. Writes `snowflake/setup.generated.sql` and asks you to run it in a Snowsight worksheet. This creates the warehouse, database, schemas, roles and users ([template](snowflake/setup.sql)).
+4. Creates `~/.dbt/profiles.yml`
+5. Starts all containers and registers the Snowflake connector
+
+Then open:
+
+- Dashboard: <http://localhost:8501>
+- Airflow: <http://localhost:8090> (user `admin`, password printed by the script). The `dbt_ant_candles` DAG starts paused, so turn it on.
+
+`.env`, `*.p8` and the generated SQL are git-ignored. Never commit keys.
+
+### Snowflake layout
+
+| Object | Purpose |
+|---|---|
+| `ANTHROPIC` warehouse | Compute for dbt |
+| `ANTHROPIC_DATA.RAW_DATA` | Raw trades and quotes from Kafka Connect |
+| `ANTHROPIC_DATA.ANALYTICS` | dbt models |
+| `KAFKA_USER_ANT` / `KAFKA_CONNECTOR` | Writes to `RAW_DATA` only |
+| `DBT_USER` / `DBT_ROLE` | Reads `RAW_DATA`, builds in `ANALYTICS` |
+
+### Useful commands
+
+Re-register the connector after editing `raw_connector_config.json`:
 
 ```bash
-curl -X POST -H "Content-Type: application/json" --data @raw_connector.json http://localhost:8084/connectors
+curl -X PUT -H "Content-Type: application/json" --data @raw_connector_config.json http://localhost:8084/connectors/raw_data/config
 ```
+
+Check the connector:
 
 ```bash
-curl -X POST -H "Content-Type: application/json" --data @transformed_trades_connector.json http://localhost:8084/connectors
+curl http://localhost:8084/connectors/raw_data/status
 ```
 
-### 5. Open the dashboard
-
-Go to <http://localhost:8501>.
-
-### 6. dbt and Airflow
-
-Set up `~/.dbt/` on the host:
-
-- `profiles.yml` with your Snowflake connection
-- `dbt_key.p8`, the private key dbt uses (available in the container as `DBT_KEY_PATH`)
-
-Airflow mounts this folder, so the DAG runs dbt automatically during market hours. Open the Airflow UI at <http://localhost:8090>. `airflow standalone` prints the admin password in the container logs:
-
-```bash
-docker logs airflow 2>&1 | grep -i password
-```
-
-To run dbt by hand instead:
+Run dbt by hand:
 
 ```bash
 cd jaffle_shop_1 && dbt build
