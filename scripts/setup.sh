@@ -90,8 +90,11 @@ ok "wrote snowflake/setup.generated.sql (contains your public keys)"
 cat <<MSG
     Now, in Snowflake (https://app.snowflake.com):
       1. Open a new SQL worksheet as ACCOUNTADMIN
-      2. Paste in snowflake/setup.generated.sql
-      3. Click "Run All"
+      2. Paste in $(pwd)/snowflake/setup.generated.sql
+         (this exact file: it holds the keys made for THIS folder)
+      3. Click "Run All" and check every statement succeeded
+    Note: this replaces the public keys on KAFKA_USER_ANT and DBT_USER,
+    so a pipeline set up elsewhere with other keys will stop connecting.
 MSG
 read -rp "    Press Enter once it has run... "
 
@@ -138,8 +141,14 @@ code="${response##*$'\n'}"
 [[ "$code" == 2* ]] || die "registering the connector failed (HTTP $code): ${response%$'\n'*}"
 ok "connector '$CONNECTOR_NAME' registered"
 
-sleep 5
-echo "    status: $(curl -s "$CONNECT_URL/connectors/$CONNECTOR_NAME/status")"
+# Registering only validates the config: check the connector really runs
+sleep 10
+status="$(curl -s "$CONNECT_URL/connectors/$CONNECTOR_NAME/status")"
+if [[ "$status" == *'"state":"RUNNING"'* && "$status" != *FAILED* ]]; then
+  ok "connector is RUNNING"
+else
+  die "connector is not running: $status"
+fi
 
 AIRFLOW_PW="$(docker exec airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated 2>/dev/null || echo '(not ready yet, run: docker logs airflow 2>&1 | grep -i password)')"
 

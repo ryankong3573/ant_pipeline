@@ -151,6 +151,9 @@ cd jaffle_shop_1 && dbt build
 | `docker: command not found` in WSL | Turn on WSL integration in Docker Desktop (see above). |
 | `permission denied ... docker.sock` | Add yourself to the `docker` group and run `wsl --shutdown` (see above). |
 | `Can't open ~/.dbt/dbt_key.p8 ... Permission denied` | Docker created `~/.dbt` as root. Run `sudo chown -R $USER:$USER ~/.dbt`. |
+| Connector: `Cannot connect to Snowflake` | Find the real reason with `docker logs kafka-connectors 2>&1 \| grep -iE "JWT\|not granted\|Error connecting" \| tail -3`. Then see the rows below. |
+| `Role 'KAFKA_CONNECTOR' ... is not granted to this user` | `GRANT ROLE KAFKA_CONNECTOR TO USER KAFKA_USER_ANT;` (included in `snowflake/setup.sql`). |
+| `snowflake.schema.name schema does not exist` | The role can't see the schema. Run the `GRANT USAGE ...` lines for `KAFKA_CONNECTOR` in `snowflake/setup.sql`. |
 | `JWT token is invalid` | The public key in Snowflake doesn't match your private key. Compare fingerprints (below) and re-run `ALTER USER ... SET RSA_PUBLIC_KEY`. |
 | `curl: Failed to connect to localhost port 8084` | Kafka Connect takes 1–2 min to start. Check `docker logs -f kafka-connectors`. |
 | Airflow DAG never runs | New DAGs start paused. Turn it on in the UI. |
@@ -161,7 +164,26 @@ Compare key fingerprints for a JWT error. In Snowflake, `DESC USER DBT_USER;` sh
 openssl rsa -in ~/.dbt/dbt_key.p8 -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary | openssl enc -base64
 ```
 
-Both should show the same value (Snowflake adds a `SHA256:` prefix).
+Both should show the same value (Snowflake adds a `SHA256:` prefix). Use `rsa_key.p8` and `DESC USER KAFKA_USER_ANT;` for the connector.
+
+Always check the connector after registering it. A `PUT` that returns an error creates nothing:
+
+```bash
+curl http://localhost:8084/connectors/raw_data/status
+```
+
+Both the connector and its task should say `RUNNING`.
+
+### Testing a fresh setup next to an existing one
+
+Snowflake users have two key slots (`RSA_PUBLIC_KEY` and `RSA_PUBLIC_KEY_2`), and either key can log in. To test `setup.sh` in a fresh clone without breaking your working pipeline, don't run the generated SQL. Put the new key in the second slot instead, and remove it afterwards:
+
+```sql
+ALTER USER KAFKA_USER_ANT SET RSA_PUBLIC_KEY_2 = '<new public key>';
+ALTER USER KAFKA_USER_ANT UNSET RSA_PUBLIC_KEY_2;
+```
+
+Container names are fixed, so stop one copy (`docker compose down`) before starting the other.
 
 ## Ports
 
