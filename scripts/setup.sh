@@ -131,9 +131,11 @@ echo
 curl -sf "$CONNECT_URL/connectors" >/dev/null || die "Kafka Connect didn't start. Check: docker logs kafka-connectors"
 
 # PUT creates the connector, or updates it if it already exists
-curl -sf -X PUT -H "Content-Type: application/json" \
+response="$(curl -s -w '\n%{http_code}' -X PUT -H "Content-Type: application/json" \
   --data @raw_connector_config.json \
-  "$CONNECT_URL/connectors/$CONNECTOR_NAME/config" >/dev/null
+  "$CONNECT_URL/connectors/$CONNECTOR_NAME/config")"
+code="${response##*$'\n'}"
+[[ "$code" == 2* ]] || die "registering the connector failed (HTTP $code): ${response%$'\n'*}"
 ok "connector '$CONNECTOR_NAME' registered"
 
 sleep 5
