@@ -49,10 +49,11 @@ Alpaca WebSocket (IEX)
 The `dbt_ant_candles` DAG runs **every 5 minutes, 9am–4pm New York time, Mon–Fri**:
 
 ```
-check_market_open ──► dbt_run ──► dbt_test
+check_market_open ──► dbt_deps ──► dbt_run ──► dbt_test
 ```
 
 - `check_market_open` uses the NYSE calendar to skip holidays.
+- `dbt_deps` installs dbt packages (`dbt_utils`) only if they are missing, so a fresh clone works.
 - dbt runs in its own virtualenv inside the container (`/opt/airflow/dbt_venv`).
 - The dbt project is mounted at `/opt/airflow/dbt_project`, and your `~/.dbt` folder (profiles and key) is mounted at `/opt/airflow/.dbt`.
 
@@ -60,14 +61,16 @@ check_market_open ──► dbt_run ──► dbt_test
 
 ### Prerequisites
 
-- Docker (on Windows: Docker Desktop with WSL integration turned on)
+- Docker. On Windows, use Docker Desktop with WSL 2 and see [Windows (WSL) setup](#windows-wsl-setup) first.
 - An [Alpaca](https://alpaca.markets) account for API keys (paper account is fine)
 - A [Snowflake](https://signup.snowflake.com) account (a free trial works)
 
 ### Quick start
 
 ```bash
-./scripts/setup.sh
+git clone https://github.com/ryankong3573/ant_pipeline.git
+cd ant_pipeline
+bash scripts/setup.sh
 ```
 
 The script is safe to re-run. It:
@@ -84,6 +87,32 @@ Then open:
 - Airflow: <http://localhost:8090> (user `admin`, password printed by the script). The `dbt_ant_candles` DAG starts paused, so turn it on.
 
 `.env`, `*.p8` and the generated SQL are git-ignored. Never commit keys.
+
+> [!NOTE]
+> Data only flows while the US market is open (9:30am–4pm New York time, Mon–Fri). On weekends and holidays the dashboard stays empty, the Snowflake tables are not created yet, and the DAG skips dbt. That is expected.
+
+### Windows (WSL) setup
+
+Do this once, before running the script:
+
+1. In Docker Desktop, go to **Settings → Resources → WSL integration** and turn on your distro (e.g. Ubuntu).
+2. Let your user run Docker without `sudo`:
+
+   ```bash
+   sudo usermod -aG docker $USER
+   ```
+
+3. Restart WSL from **Windows PowerShell** (not the Linux terminal), then reopen your terminal:
+
+   ```bash
+   wsl --shutdown
+   ```
+
+4. Check it works:
+
+   ```bash
+   docker ps
+   ```
 
 ### Snowflake layout
 
@@ -114,6 +143,25 @@ Run dbt by hand:
 ```bash
 cd jaffle_shop_1 && dbt build
 ```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `docker: command not found` in WSL | Turn on WSL integration in Docker Desktop (see above). |
+| `permission denied ... docker.sock` | Add yourself to the `docker` group and run `wsl --shutdown` (see above). |
+| `Can't open ~/.dbt/dbt_key.p8 ... Permission denied` | Docker created `~/.dbt` as root. Run `sudo chown -R $USER:$USER ~/.dbt`. |
+| `JWT token is invalid` | The public key in Snowflake doesn't match your private key. Compare fingerprints (below) and re-run `ALTER USER ... SET RSA_PUBLIC_KEY`. |
+| `curl: Failed to connect to localhost port 8084` | Kafka Connect takes 1–2 min to start. Check `docker logs -f kafka-connectors`. |
+| Airflow DAG never runs | New DAGs start paused. Turn it on in the UI. |
+
+Compare key fingerprints for a JWT error. In Snowflake, `DESC USER DBT_USER;` shows `RSA_PUBLIC_KEY_FP`. Locally:
+
+```bash
+openssl rsa -in ~/.dbt/dbt_key.p8 -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+Both should show the same value (Snowflake adds a `SHA256:` prefix).
 
 ## Ports
 
