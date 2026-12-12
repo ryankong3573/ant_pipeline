@@ -8,7 +8,7 @@ import os
 st.set_page_config(page_title="ANT Live", layout="wide")
 st.title("ANT - live 1-minute candles")
 
-r = redis.Redis(host= os.getenv("REDIS_HOST","local_host"), port=6379, decode_responses=True)
+r = redis.Redis(host= os.getenv("REDIS_HOST", "localhost"), port=6379, decode_responses=True)
 
 
 @st.fragment(run_every="1s")
