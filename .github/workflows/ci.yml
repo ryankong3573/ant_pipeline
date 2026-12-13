@@ -1,11 +1,57 @@
-# .github/workflows/ci.yml
 name: CI
 
-on: [push]            # run on every push
+on:
+  push:
+    paths:
+      - "jaffle_shop_1/**"
+      - "**.py"
 
 jobs:
-  check:
-    runs-on: ubuntu-latest        # GitHub gives you a fresh Linux VM
+  py_lint:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # pull your repo's code onto the VM
-      - run: echo "Hello from CI!"
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5   # install Python on the VM
+        with:
+          python-version: "3.11"
+
+      - run: pip install ruff
+
+      - run: ruff check .               # lint every .py file in the repo
+  
+  dbt_lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jaffle_shop_1
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5   # install Python on the VM
+        with:
+          python-version: "3.11"
+
+      - run: pip install dbt-snowflake
+
+      - run: dbt deps
+
+      - run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml <<EOF
+          jaffle_shop_1:
+            target: ci
+            outputs:
+              ci:
+                type: snowflake
+                account: fake
+                user: fake
+                password: fake
+                role: fake
+                warehouse: fake
+                database: fake
+                schema: fake
+          EOF
+
+      - run: dbt parse
