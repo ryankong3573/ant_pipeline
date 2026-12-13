@@ -17,11 +17,14 @@ sources:
               - dbt_utils.accepted_range:
                   arguments:
                     min_value: 0
+                    inclusive: false
           - name: SIZE
             data_tests:
               - dbt_utils.accepted_range:
                   arguments:
                     min_value: 0
+                    inclusive: false
+              - not_null
           - name: TIMESTAMP
             data_tests:
               - not_null  
@@ -72,7 +75,7 @@ sources:
                   arguments:
                     min_value: 0
                     inclusive: false
-          - name: TIMESTAMP
+          - name: "TIMESTAMP"
             data_tests:
               - not_null
           
