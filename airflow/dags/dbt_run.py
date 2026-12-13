@@ -1,9 +1,8 @@
-import pendulum
 import exchange_calendars as xcals
-
-from airflow.sdk import DAG
+import pendulum
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.operators.python import ShortCircuitOperator
+from airflow.sdk import DAG
 
 DBT_DIR = "/opt/airflow/dbt_project"
 
