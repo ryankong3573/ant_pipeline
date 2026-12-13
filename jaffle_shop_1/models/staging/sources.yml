@@ -17,13 +17,65 @@ sources:
               - dbt_utils.accepted_range:
                   arguments:
                     min_value: 0
+                    inclusive: false
           - name: SIZE
             data_tests:
               - dbt_utils.accepted_range:
                   arguments:
                     min_value: 0
+                    inclusive: false
+              - not_null
           - name: TIMESTAMP
             data_tests:
-              - not_null
+              - not_null  
+
       - name: QUOTES_DATA
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "BID_PRICE <= ASK_PRICE"
+        columns:
+          - name: SYMBOL
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ['ANT']
+          - name: ASK_EXCHANGE
+            data_tests:
+              - not_null
+          - name: BID_EXCHANGE
+            data_tests:
+              - not_null
+          - name: ASK_PRICE
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  arguments:
+                    min_value: 0
+                    inclusive: false
+          - name: BID_PRICE
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  arguments:
+                    min_value: 0
+                    inclusive: false
+          - name: ASK_SIZE
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  arguments:
+                    min_value: 0
+                    inclusive: false
+          - name: BID_SIZE
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range:
+                  arguments:
+                    min_value: 0
+                    inclusive: false
+          - name: "TIMESTAMP"
+            data_tests:
+              - not_null
           
