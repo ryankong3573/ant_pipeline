@@ -10,24 +10,19 @@ sources:
           - name: TRADE_ID
             data_tests:
               - not_null
+              - unique
           - name: PRICE
             data_tests:
               - not_null
+              - dbt_utils.accepted_range:
+                  arguments:
+                    min_value: 0
           - name: SIZE
             data_tests:
               - dbt_utils.accepted_range:
                   arguments:
                     min_value: 0
+          - name: TIMESTAMP
+            data_tests:
+              - not_null
           
-
-T,
-TRADE_ID,
-symbol,
-EXCHANGE,
-"PRICE",
-"SIZE",
-"TAPE",
-CONDITIONS,
-"TIMESTAMP"
-
-      - name: QUOTES_DATA
