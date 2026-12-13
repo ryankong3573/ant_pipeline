@@ -1,10 +1,28 @@
-from pyspark.sql import SparkSession
-from pyspark.sql.types import ArrayType, StructType, StructField, StringType, IntegerType, LongType, DoubleType
-from pyspark.sql.functions import from_json, col, explode, regexp_replace, to_json, struct, window, min_by, max_by
-from pyspark.sql import functions as F
 import json
-import redis
 
+import redis
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+from pyspark.sql.functions import (
+    col,
+    explode,
+    from_json,
+    max_by,
+    min_by,
+    regexp_replace,
+    struct,
+    to_json,
+    window,
+)
+from pyspark.sql.types import (
+    ArrayType,
+    DoubleType,
+    IntegerType,
+    LongType,
+    StringType,
+    StructField,
+    StructType,
+)
 
 spark = (
     SparkSession.builder

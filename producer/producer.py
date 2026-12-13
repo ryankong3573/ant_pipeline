@@ -1,7 +1,11 @@
-import websockets, websockets.exceptions, asyncio, json, os
+import asyncio
+import json
+import os
+
+import websockets
+import websockets.exceptions
 from confluent_kafka import Producer
 from dotenv import load_dotenv
-
 
 #Read .env file
 load_dotenv()
