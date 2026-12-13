@@ -1,0 +1,11 @@
+# .github/workflows/ci.yml
+name: CI
+
+on: [push]            # run on every push
+
+jobs:
+  check:
+    runs-on: ubuntu-latest        # GitHub gives you a fresh Linux VM
+    steps:
+      - uses: actions/checkout@v4 # pull your repo's code onto the VM
+      - run: echo "Hello from CI!"
