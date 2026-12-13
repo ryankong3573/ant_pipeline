@@ -25,5 +25,5 @@ sources:
           - name: TIMESTAMP
             data_tests:
               - not_null
-        - name: QUOTES_DATA
+      - name: QUOTES_DATA
           
