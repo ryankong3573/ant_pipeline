@@ -1,8 +1,9 @@
-import exchange_calendars as xcals
 import os
-import requests
+
+import exchange_calendars as xcals
 import pandas as pd
 import pendulum
+import requests
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.operators.python import ShortCircuitOperator
 from airflow.sdk import DAG
