@@ -4,9 +4,11 @@ import redis
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.functions import (
+    coalesce,
     col,
     explode,
     from_json,
+    lit,
     max_by,
     min_by,
     regexp_replace,
@@ -72,12 +74,17 @@ raw_trade_data = raw_trade_data.withColumnsRenamed({
     "t": "timestamp",
 })
 
-raw_trade_data = raw_trade_data.filter(
+is_valid = coalesce(
     (col("symbol") == "ANT")
     & (col("price") > 0)
     & (col("size") > 0)
-    & col("timestamp").isNotNull()
+    & col("timestamp").isNotNull(),
+    lit(False)
 )
+
+raw_rejected_trades  = raw_trade_data.filter(~is_valid)
+raw_trade_data = raw_trade_data.filter(is_valid)
+
 
 query = (
     raw_trade_data
@@ -87,6 +94,17 @@ query = (
     .option("kafka.bootstrap.servers", "kafka-broker:29092")
     .option("topic", "trade")
     .option("checkpointLocation", "/opt/spark/checkpoints/trade_v1")
+    .start()
+)
+
+query = (
+    raw_rejected_trades
+    .select(to_json(struct("*")).alias("value"))
+    .writeStream
+    .format("kafka")
+    .option("kafka.bootstrap.servers", "kafka-broker:29092")
+    .option("topic", "trade_rejected")
+    .option("checkpointLocation", "/opt/spark/checkpoints/rejected_trade_v1")
     .start()
 )
 
