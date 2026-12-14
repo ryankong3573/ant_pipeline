@@ -1,4 +1,5 @@
 import exchange_calendars as xcals
+import pandas as pd
 import pendulum
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.operators.python import ShortCircuitOperator
@@ -7,11 +8,10 @@ from airflow.sdk import DAG
 DBT_DIR = "/opt/airflow/dbt_project"
 
 
-def market_open_today():
+def market_open_now():
     nyse = xcals.get_calendar("XNYS")
-    today = pendulum.now("America/New_York").date()
-    return nyse.is_session(today.isoformat())
-
+    ts_local = pd.Timestamp.now(tz="UTC")
+    return nyse.is_open_on_minute(ts_local)
 
 with DAG(
     dag_id="dbt_ant_candles",
@@ -23,7 +23,7 @@ with DAG(
 
     check_market_open = ShortCircuitOperator(
         task_id="check_market_open",
-        python_callable=market_open_today,
+        python_callable=market_open_now,
     )
 
     dbt_deps = BashOperator(
@@ -34,6 +34,11 @@ with DAG(
     dbt_run = BashOperator(
         task_id="dbt_run",
         bash_command=f"cd {DBT_DIR} && /opt/airflow/dbt_venv/bin/dbt run",
+    )
+
+    dbt_freshness = BashOperator(
+        task_id = "dbt_freshness",
+        bash_command=f"cd {DBT_DIR} && /opt/airflow/dbt_venv/bin/dbt source freshness",
     )
 
     dbt_test = BashOperator(
