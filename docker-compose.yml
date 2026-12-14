@@ -103,6 +103,9 @@ services:
     environment:
       DBT_PROFILES_DIR: /opt/airflow/.dbt
       DBT_KEY_PATH: /opt/airflow/.dbt/dbt_key.p8
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      AIRFLOW__API__BASE_URL: http://localhost:8090
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://localhost:8080/execution/
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./jaffle_shop_1:/opt/airflow/dbt_project
