@@ -86,10 +86,10 @@ sources:
             data_tests:
               - not_null
 
-          config:
-            loaded_at_field: "TO_TIMESTAMP_NTZ(\"TIMESTAMP\")"
-            freshness: 
-              warn_after: {count: 10, period: minute}
-              error_after: {count: 30, period: minute}
+        config:
+          loaded_at_field: "TO_TIMESTAMP_NTZ(\"TIMESTAMP\")"
+          freshness: 
+            warn_after: {count: 10, period: minute}
+            error_after: {count: 30, period: minute}
 
           
