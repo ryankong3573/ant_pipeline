@@ -4,17 +4,17 @@ import redis
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.functions import (
+    coalesce,
     col,
     explode,
     from_json,
+    lit,
     max_by,
     min_by,
     regexp_replace,
     struct,
     to_json,
     window,
-    coalesce,
-    lit
 )
 from pyspark.sql.types import (
     ArrayType,
