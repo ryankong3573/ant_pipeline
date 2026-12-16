@@ -1,3 +1,5 @@
+{{ config(materialized='incremental', unique_key='minute') }}
+
 SELECT 
     DATE_TRUNC('minute', trade_time)  AS minute,
     MIN_BY(price, trade_time)         AS open,
@@ -11,5 +13,7 @@ SELECT
         ELSE 'DOJI'
     END AS direction
 FROM {{ref('trade_with_sides')}}
+{% if is_incremental() %}
+  WHERE trade_time >= (SELECT DATEADD('minute', -5, MAX(minute)) FROM {{ this }})
+{% endif %}
 GROUP BY minute
-ORDER BY minute DESC
