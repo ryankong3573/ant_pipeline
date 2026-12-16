@@ -2,6 +2,8 @@
 
 A real-time market data pipeline for the `ANT` ticker. It streams live trades and quotes from Alpaca, processes them with Spark, shows live 1-minute candles on a Streamlit dashboard and loads data into Snowflake where Airflow runs dbt models on a schedule.
 
+The pipeline checks its own data: invalid trades go to a dead-letter topic instead of being dropped, dbt tests and source freshness checks run on every DAG run, and failures are sent to Slack. GitHub Actions lints and parses the code on every pull request.
+
 ## Architecture
 
 ```
@@ -14,6 +16,7 @@ Alpaca WebSocket (IEX)
               Spark Structured Streaming
                 ├──▶ Kafka topic: trade  (cleaned trades) ──┐
                 ├──▶ Kafka topic: quote  (cleaned quotes) ──┤
+                ├──▶ Kafka topic: trade_rejected  (invalid) ┤
                 │                                           ▼
                 │                                     Kafka Connect
                 │                                           │
@@ -22,6 +25,8 @@ Alpaca WebSocket (IEX)
                 │                                           │
                 │                                           ▼
                 │                          dbt models (scheduled by Airflow)
+                │                                           │
+                │                                     failure? ──▶ Slack
                 │
                 └──▶ Redis (1-min candles) ──▶ Streamlit dashboard
 ```
@@ -31,11 +36,13 @@ Alpaca WebSocket (IEX)
 | Folder / file | What it does |
 |---|---|
 | `producer/` | Connects to the Alpaca WebSocket, subscribes to `ANT` trades and quotes, and publishes raw messages to Kafka. |
-| `spark/` | Parses and validates trades and quotes, writes them back to Kafka, and builds live 1-minute OHLCV candles in Redis. |
+| `spark/` | Parses and validates trades and quotes, writes them back to Kafka, and builds live 1-minute OHLCV candles in Redis. Invalid trades go to the `trade_rejected` topic. |
 | `dashboard/` | Streamlit app that reads candles from Redis and draws a live candlestick chart of today's trading (refreshes every second). |
-| `raw_connector.json`, `transformed_trades_connector.json` | Snowflake sink connector configs for Kafka Connect. |
+| `raw_connector_config.json` | Snowflake sink connector config: `trade`, `quote` and `trade_rejected` topics → `TRADING_DATA`, `QUOTES_DATA` and `REJECTED_TRADES`. |
 | `jaffle_shop_1/` | dbt project that builds on the Snowflake data (see below). |
 | `airflow/` | Airflow image with dbt installed, plus the `dbt_ant_candles` DAG. |
+| `scripts/setup.sh`, `snowflake/setup.sql` | One-command setup for a new machine (see [Setup](#setup)). |
+| `.github/workflows/ci.yml` | CI: `ruff` lint and `dbt parse` on every pull request to `main`. |
 | `docker-compose.yml` | Runs Kafka, the producer, Spark, Kafka Connect, Redis, the dashboard and Airflow. |
 
 ## dbt models
@@ -44,18 +51,29 @@ Alpaca WebSocket (IEX)
 - **`trade_with_sides`:** ASOF-joins each trade to the latest quote and labels it `BUY` / `SELL` (quote rule, then tick rule as a fallback).
 - **`minute_candles`:** 1-minute OHLCV candles with a `BULL` / `BEAR` / `DOJI` direction.
 
+## Data quality
+
+| Check | Where | What it catches |
+|---|---|---|
+| Validation in Spark | `spark/spark_job.py` | Trades with a wrong symbol, price or size ≤ 0, or no timestamp. They are written to `trade_rejected` (→ `RAW_DATA.REJECTED_TRADES` in Snowflake) instead of being dropped, so they can be counted and inspected. |
+| dbt source tests | `models/staging/sources.yml` | Nulls, non-positive prices and sizes, duplicate trades, unexpected symbols, crossed quotes (`BID_PRICE > ASK_PRICE`). |
+| Source freshness | `models/staging/sources.yml` | No new trades or quotes for 10 min (warn) or 30 min (error) while the market is open. |
+| Slack alerts | `airflow/dags/dbt_run.py` | Any failed Airflow task posts a message to Slack. |
+
 ## Airflow
 
-The `dbt_ant_candles` DAG runs **every 5 minutes, 9am–4pm New York time, Mon–Fri**:
+The `dbt_ant_candles` DAG is scheduled **every 5 minutes, 9am–4pm New York time, Mon–Fri**:
 
 ```
-check_market_open ──► dbt_deps ──► dbt_run ──► dbt_test
+check_market_open ──► dbt_deps ──► dbt_freshness ──► dbt_run ──► dbt_test
 ```
 
-- `check_market_open` uses the NYSE calendar to skip holidays.
+- `check_market_open` uses the NYSE calendar to check the market is open **right now**, so runs before 9:30am, after 4pm, on holidays and after early closes are skipped.
+- `dbt_freshness` runs `dbt source freshness` first, so stale data fails the run before any models are built.
 - `dbt_deps` installs dbt packages (`dbt_utils`) only if they are missing, so a fresh clone works.
 - dbt runs in its own virtualenv inside the container (`/opt/airflow/dbt_venv`).
 - The dbt project is mounted at `/opt/airflow/dbt_project`, and your `~/.dbt` folder (profiles and key) is mounted at `/opt/airflow/.dbt`.
+- If any task fails, `task_failure_alert` posts the DAG, task and error to Slack. Set `SLACK_WEBHOOK_URL` in `.env` (create an app at <https://api.slack.com/apps> with **Incoming Webhooks**). Without it, alerts are skipped.
 
 ## Setup
 
@@ -80,6 +98,8 @@ The script is safe to re-run. It:
 3. Writes `snowflake/setup.generated.sql` and asks you to run it in a Snowsight worksheet. This creates the warehouse, database, schemas, roles and users ([template](snowflake/setup.sql)).
 4. Creates `~/.dbt/profiles.yml`
 5. Starts all containers and registers the Snowflake connector
+
+Optional: add `SLACK_WEBHOOK_URL=...` to `.env` for failure alerts, then run `docker compose up -d airflow`.
 
 Then open:
 
@@ -157,6 +177,9 @@ cd jaffle_shop_1 && dbt build
 | `JWT token is invalid` | The public key in Snowflake doesn't match your private key. Compare fingerprints (below) and re-run `ALTER USER ... SET RSA_PUBLIC_KEY`. |
 | `curl: Failed to connect to localhost port 8084` | Kafka Connect takes 1–2 min to start. Check `docker logs -f kafka-connectors`. |
 | Airflow DAG never runs | New DAGs start paused. Turn it on in the UI. |
+| `dbt_freshness` fails with `invalid identifier 'TIMESTAMP'` | The connector creates each table with only `RECORD_METADATA` until the first message arrives. It fixes itself once the market opens. |
+| No `REJECTED_TRADES` table | Normal until the first trade is rejected. Also check `topics` in `raw_connector_config.json` includes `trade_rejected`. |
+| Docker / WSL uses too much RAM | Cap it in `C:\Users\<you>\.wslconfig` (`[wsl2]` `memory=6GB`), then `wsl --shutdown`. |
 
 Compare key fingerprints for a JWT error. In Snowflake, `DESC USER DBT_USER;` shows `RSA_PUBLIC_KEY_FP`. Locally:
 
@@ -184,6 +207,15 @@ ALTER USER KAFKA_USER_ANT UNSET RSA_PUBLIC_KEY_2;
 ```
 
 Container names are fixed, so stop one copy (`docker compose down`) before starting the other.
+
+## Development workflow
+
+`main` is protected: changes go through a pull request.
+
+1. `git checkout main && git pull`
+2. `git checkout -b <feature>`, commit, `git push -u origin <feature>`
+3. Open a pull request into `main`. CI (`py_lint`, `dbt_lint`) runs on it.
+4. Merge with **Create a merge commit** (squash and rebase create copies of your commits and cause conflicts if you keep using the branch).
 
 ## Ports
 
