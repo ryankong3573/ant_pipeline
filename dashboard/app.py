@@ -37,7 +37,7 @@ def live_chart():
             row_heights=[0.75,0.25],
             vertical_spacing=0.03 
         )
-    fig.add_trace(go.candlestick(
+    fig.add_trace(go.Candlestick(
         x=df["minute"],
         open=df["open"],
         high=df['high'],
