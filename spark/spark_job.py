@@ -178,9 +178,10 @@ live_candles = (
         F.min("price").alias("low"),
         max_by("price","event_time").alias("close"),
         F.sum("size").alias("volume"),
+        F.sum(col("price")*col("volume")).alias("pv")
     )
     .select("symbol", F.col("window.start").alias("minute"),
-            "open", "high", "low", "close", "volume")
+            "open", "high", "low", "close", "volume","pv")
 )
 
 def write_to_redis(batch_df, batch_id):
@@ -194,7 +195,8 @@ def write_to_redis(batch_df, batch_id):
             "close":row["close"],
             "high":row["high"],
             "low":row["low"],
-            "volume":row["volume"]
+            "volume":row["volume"],
+            "pv":row["pv"]
         })
         r.hset(key, field, value)
 
