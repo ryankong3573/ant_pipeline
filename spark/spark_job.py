@@ -178,7 +178,7 @@ live_candles = (
         F.min("price").alias("low"),
         max_by("price","event_time").alias("close"),
         F.sum("size").alias("volume"),
-        F.sum(col("price")*col("volume")).alias("pv")
+        F.sum(col("price")*col("size")).alias("pv")
     )
     .select("symbol", F.col("window.start").alias("minute"),
             "open", "high", "low", "close", "volume","pv")
