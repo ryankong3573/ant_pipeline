@@ -3,9 +3,9 @@ import os
 
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import redis
 import streamlit as st
+from plotly.subplots import make_subplots
 
 st.set_page_config(page_title="ANT Live", layout="wide")
 st.title("ANT - live 1-minute candles")
