@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import redis
 import streamlit as st
+from plotly.subplots import make_subplots
 
 st.set_page_config(page_title="ANT Live", layout="wide")
 st.title("ANT - live 1-minute candles")
@@ -22,18 +23,41 @@ def live_chart():
 
     df = pd.DataFrame([json.loads(v) for v in raw.values()])
     df["minute"] = pd.to_datetime(df["minute"])
-    df = df.sort_values("minute").tail(60)
-
+    df = df.sort_values("minute")
+    
     today = pd.Timestamp.now(tz="UTC").normalize().tz_localize(None)
-    df = df[df["minute"] >= today]
+    df = df[df["minute"] >= today].copy()
+    df["vwap"] = df["pv"].cumsum() / df["volume"].cumsum()
+    df = df.tail(60)
 
-    fig = go.Figure(go.Candlestick(
-        x = df["minute"],
-        open=df["open"], 
-        high=df["high"],
-        low=df["low"],
-        close=df["close"]
-    ))
+
+    fig = make_subplots(
+            rows=2, cols=1,
+            shared_xaxes=True,
+            row_heights=[0.75,0.25],
+            vertical_spacing=0.03 
+        )
+    fig.add_trace(go.candlestick(
+        x=df["minute"],
+        open=df["open"],
+        high=df['high'],
+        low=df['low'],
+        close=df['close'],
+        name="Price",
+    ), row=1,col=1)
+
+    fig.add_trace(go.Scatter(
+        x=df["minute"],
+        y=df["vwap"],
+        mode="lines",
+        name="VWAP",
+    ),row=1,col=1)
+
+    fig.add_trace(go.Bar(
+        x=df["minute"], y=df["volume"],
+        name="Volume",
+    ),row=2,col=1)
+
 
     fig.update_layout(xaxis_rangeslider_visible=False, uirevision="live")
     st.plotly_chart(fig, use_container_width=True)
